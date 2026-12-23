@@ -60,11 +60,14 @@ Delete temporary file (try/finally cleanup)
 
 ## Features
 
-- **Multi-Media Support**: Echoes documents (PDF, DOCX, TXT), images (JPG, PNG, WebP), videos (MP4), and audio (MP3, OGG, voice notes).
+- **Multi-Media Support**: Echoes documents (PDF, DOCX, TXT), images (JPG, PNG, WebP), videos (MP4), and audio (MP3, OGG, voice notes), quoting the original incoming message.
+- **Live Reaction Status**: Reacts with `⏳` while processing, `✅` on successful echo, and `❌` on failure, oversized file, or rate limit.
+- **Per-User Rate Limiting**: Sliding-window rate limiter (`RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_SEC`) protects the WhatsApp account from spam bursts.
+- **Mobile Admin Commands**: Control the bot directly from WhatsApp (via self-chat or `ADMIN_NUMBERS`) using `!status`, `!pause`, and `!resume`.
 - **Dynamic Sender Routing**: Responses are derived automatically from the incoming message origin; no phone numbers are hardcoded.
-- **Self-Message Loop Protection**: Ignores bot-generated outgoing messages (`fromMe`) to prevent infinite echoing.
-- **Session Persistence**: Uses Baileys multi-file authentication state stored in `auth/`; survives restarts without requiring re-authentication.
-- **Guaranteed Cleanup**: Temporary media files are processed inside `try/finally` blocks and purged immediately after sending or on failure.
+- **Self-Message & Group Protection**: Ignores bot-generated outgoing messages (`fromMe`), broadcasts/newsletters, and group chats by default (`ALLOW_GROUPS=false`), with optional sender allowlisting (`ALLOWED_NUMBERS`).
+- **Session Persistence & Resilient Reconnect**: Uses Baileys multi-file authentication state stored in `auth/` with exponential backoff reconnection and graceful `SIGINT`/`SIGTERM` shutdown.
+- **Memory-Efficient Streaming & Cleanup**: Streams media directly to and from disk with configurable size limits (`MAX_FILE_SIZE_MB`), `try/finally` cleanup, and startup orphan cleanup.
 - **Flexible Pairing**: Supports terminal QR Code scanning out of the box, with optional Pairing Code authentication via `.env`.
 - **Production Ready**: Full support for running 24/7 as a native Linux `systemd` daemon or with `PM2`.
 
@@ -85,10 +88,13 @@ Delete temporary file (try/finally cleanup)
 ```text
 whatsapp-file-bot/
 ├── src/
-│   ├── index.ts           # Application entrypoint & orchestration
-│   ├── whatsapp.ts        # Baileys socket lifecycle, auth, reconnection
-│   ├── messageHandler.ts  # Message validation, media detection, sender ID
-│   ├── mediaHandler.ts    # Media downloading, payload construction, echo
+│   ├── index.ts           # Application entrypoint & graceful shutdown
+│   ├── whatsapp.ts        # Baileys socket lifecycle, auth, backoff reconnect
+│   ├── messageHandler.ts  # Message validation, routing, rate limit, media detection
+│   ├── mediaHandler.ts    # Media streaming, reaction status, quoted echo
+│   ├── commandHandler.ts  # Admin commands (!status, !pause, !resume)
+│   ├── rateLimiter.ts     # Sliding-window per-user rate limiter
+│   ├── botState.ts        # Runtime pause state and processing counters
 │   └── fileManager.ts     # Temporary directory management & safe cleanup
 ├── auth/                  # Persisted session credentials (git-ignored)
 ├── temp/                  # Transient storage for media processing (git-ignored)
@@ -127,6 +133,12 @@ cp .env.example .env
 | `TEMP_DIR` | `./temp` | Directory where downloaded files are temporarily held |
 | `LOG_LEVEL` | `silent` | Pino logger level for Baileys internal logs |
 | `PAIRING_NUMBER` | _(empty)_ | Optional phone number (e.g. `6281234567890`) for pairing code |
+| `ALLOW_GROUPS` | `false` | Set `true` to allow echoing media inside WhatsApp group chats |
+| `ALLOWED_NUMBERS` | _(empty)_ | Optional comma-separated phone numbers allowed to trigger the bot |
+| `ADMIN_NUMBERS` | _(empty)_ | Optional comma-separated admin numbers allowed to run `!status`, `!pause`, `!resume` (owner self-chat is always authorized) |
+| `MAX_FILE_SIZE_MB` | `50` | Maximum media size in MB (`0` disables the limit) |
+| `RATE_LIMIT_MAX` | `5` | Maximum media messages per user per window (`0` disables rate limiting) |
+| `RATE_LIMIT_WINDOW_SEC` | `60` | Sliding rate-limit window duration in seconds |
 
 ### 4. Build and Run
 ```bash
@@ -138,6 +150,9 @@ npm start
 
 # Or compile and run in one command
 npm run dev
+
+# Run unit tests
+npm test
 ```
 
 ### 5. Link WhatsApp
