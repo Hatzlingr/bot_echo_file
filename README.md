@@ -276,4 +276,6 @@ To link a new or different WhatsApp number:
 
 ## License
 
-ISC License. Built for personal use and automation.
+This project's source code is licensed under the [MIT License](LICENSE).
+
+> **Disclaimer:** This project uses `@whiskeysockets/baileys` (an unofficial WhatsApp Web API) and is not affiliated with, endorsed by, or connected to WhatsApp or Meta. Use at your own risk. Third-party dependencies (such as `libsignal`, licensed under GPL-3.0) remain subject to their respective licenses.
