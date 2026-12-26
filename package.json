@@ -11,8 +11,8 @@
     "test": "tsc && node --test tests/*.test.mjs"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Amirul Nur Cahyo (Hatzlingr)",
+  "license": "MIT",
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "pino": "^10.4.0",
